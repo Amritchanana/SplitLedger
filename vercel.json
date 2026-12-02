@@ -3,6 +3,10 @@
     {
       "source": "/api/:path*",
       "destination": "https://splitledger-5a50.onrender.com/api/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/"
     }
   ]
 }
