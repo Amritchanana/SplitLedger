@@ -14,6 +14,14 @@ export const authLimiter = rateLimit({
   }
 });
 
+export const operatorBootstrapLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many setup attempts. Please try again in 15 minutes.' }
+});
+
 /**
  * Rate limiter for WhatsApp management actions (connect, disconnect).
  * Allows max 10 requests per minute to prevent spinning up multiple browser processes.

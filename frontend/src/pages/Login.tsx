@@ -75,6 +75,11 @@ export default function Login() {
           Sign up
         </Link>
       </p>
+      <p className="mt-2 text-center text-sm">
+        <Link to="/setup-operator" className="text-wine-600 hover:underline">
+          First deployment? Set up the operator account
+        </Link>
+      </p>
       </div>
     </div>
   );

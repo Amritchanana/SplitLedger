@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import MainLayout from './components/MainLayout';
 const Login = lazy(() => import('./pages/Login'));
 const Signup = lazy(() => import('./pages/Signup'));
+const OperatorSetup = lazy(() => import('./pages/OperatorSetup'));
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const GroupDetail = lazy(() => import('./pages/GroupDetail'));
@@ -22,7 +23,7 @@ function AppRoutes() {
   if (loading) return <p className="p-8" role="status">Checking your session…</p>;
   return <MainLayout>{authError && <p role="alert" className="mb-4 rounded border border-amber-300 bg-amber-50 p-3">{authError}</p>}<Suspense fallback={<p role="status">Loading…</p>}><Routes>
     <Route path="/" element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <LandingPage />} />
-    <Route path="/login" element={<Login />} /><Route path="/signup" element={<Signup />} />
+    <Route path="/login" element={<Login />} /><Route path="/signup" element={<Signup />} /><Route path="/setup-operator" element={<OperatorSetup />} />
     <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
     <Route path="/group/:id" element={<ProtectedRoute><GroupDetail /></ProtectedRoute>} />
     <Route path="/whatsapp" element={<ProtectedRoute operator><WhatsAppConnect /></ProtectedRoute>} />

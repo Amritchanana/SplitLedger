@@ -242,7 +242,7 @@ export class WhatsAppManager {
           if (!current()) return;
           this.qrCodeDataUrl = url; this.status = 'QR_READY';
           // Bootstrap remains local: public API never exposes a QR or accepts an operator claim.
-          if (process.env.WHATSAPP_TERMINAL_QR !== 'false') terminalQr.generate(code, { small: true });
+          if (process.env.WHATSAPP_TERMINAL_QR === 'true') terminalQr.generate(code, { small: true });
         }).catch(() => { if (current()) this.lastError = 'Unable to render QR. Please reconnect.'; });
       });
       client.on('authenticated', () => {

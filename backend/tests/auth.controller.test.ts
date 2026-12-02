@@ -5,7 +5,7 @@ vi.mock('../src/services/sessionService', () => ({
   consumeVerification: vi.fn(), issueSession: vi.fn(), revokeSession: vi.fn(), clearSessionCookie: vi.fn(), createVerification: vi.fn()
 }));
 vi.mock('../src/services/whatsappManager', () => ({ whatsappManager: { sendVerificationCode: vi.fn() } }));
-import { signup, login } from '../src/controllers/auth.controller';
+import { bootstrapOperator, signup, login } from '../src/controllers/auth.controller';
 import { prisma } from '../src/db';
 import { consumeVerification, issueSession } from '../src/services/sessionService';
 import { HttpError } from '../src/utils/http';
@@ -50,5 +50,63 @@ describe('verified account authentication', () => {
   });
   it('rejects invalid login input', async () => {
     await expect(login({ body: {} } as any, response())).rejects.toMatchObject({ status: 400 });
+  });
+  it('creates only the configured operator account with the one-time setup secret', async () => {
+    const previousPhone = process.env.WHATSAPP_OPERATOR_PHONE;
+    const previousSecret = process.env.OPERATOR_BOOTSTRAP_SECRET;
+    process.env.WHATSAPP_OPERATOR_PHONE = number;
+    process.env.OPERATOR_BOOTSTRAP_SECRET = 'a'.repeat(64);
+    try {
+      (prisma.user.findUnique as import('vitest').Mock).mockResolvedValue(null);
+      (prisma.user.create as import('vitest').Mock).mockResolvedValue({ id: 'operator', name: 'Amrit', phoneNumber: number });
+      const res = response();
+      await bootstrapOperator({ body: { name: 'Amrit', password: 'strong-password', secret: 'a'.repeat(64) }, headers: {} } as any, res);
+      expect(prisma.user.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ phoneNumber: number, name: 'Amrit', verified_at: expect.any(Date) }),
+        select: expect.any(Object)
+      }));
+      expect(issueSession).toHaveBeenCalledWith(expect.anything(), res, 'operator');
+      expect(res.json.mock.calls[0][0].user.isOperator).toBe(true);
+    } finally {
+      if (previousPhone === undefined) delete process.env.WHATSAPP_OPERATOR_PHONE;
+      else process.env.WHATSAPP_OPERATOR_PHONE = previousPhone;
+      if (previousSecret === undefined) delete process.env.OPERATOR_BOOTSTRAP_SECRET;
+      else process.env.OPERATOR_BOOTSTRAP_SECRET = previousSecret;
+    }
+  });
+  it('rejects an incorrect bootstrap secret before touching the database', async () => {
+    const previousPhone = process.env.WHATSAPP_OPERATOR_PHONE;
+    const previousSecret = process.env.OPERATOR_BOOTSTRAP_SECRET;
+    process.env.WHATSAPP_OPERATOR_PHONE = number;
+    process.env.OPERATOR_BOOTSTRAP_SECRET = 'a'.repeat(64);
+    try {
+      await expect(bootstrapOperator({ body: { name: 'Amrit', password: 'strong-password', secret: 'wrong' } } as any, response()))
+        .rejects.toMatchObject({ status: 403 });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(issueSession).not.toHaveBeenCalled();
+    } finally {
+      if (previousPhone === undefined) delete process.env.WHATSAPP_OPERATOR_PHONE;
+      else process.env.WHATSAPP_OPERATOR_PHONE = previousPhone;
+      if (previousSecret === undefined) delete process.env.OPERATOR_BOOTSTRAP_SECRET;
+      else process.env.OPERATOR_BOOTSTRAP_SECRET = previousSecret;
+    }
+  });
+  it('does not bootstrap when an account already exists for the configured operator', async () => {
+    const previousPhone = process.env.WHATSAPP_OPERATOR_PHONE;
+    const previousSecret = process.env.OPERATOR_BOOTSTRAP_SECRET;
+    process.env.WHATSAPP_OPERATOR_PHONE = number;
+    process.env.OPERATOR_BOOTSTRAP_SECRET = 'a'.repeat(64);
+    try {
+      (prisma.user.findUnique as import('vitest').Mock).mockResolvedValue({ id: 'existing' });
+      await expect(bootstrapOperator({ body: { name: 'Amrit', password: 'strong-password', secret: 'a'.repeat(64) } } as any, response()))
+        .rejects.toMatchObject({ status: 409 });
+      expect(prisma.user.create).not.toHaveBeenCalled();
+      expect(issueSession).not.toHaveBeenCalled();
+    } finally {
+      if (previousPhone === undefined) delete process.env.WHATSAPP_OPERATOR_PHONE;
+      else process.env.WHATSAPP_OPERATOR_PHONE = previousPhone;
+      if (previousSecret === undefined) delete process.env.OPERATOR_BOOTSTRAP_SECRET;
+      else process.env.OPERATOR_BOOTSTRAP_SECRET = previousSecret;
+    }
   });
 });
