@@ -32,8 +32,18 @@ export const bootstrapOperator = async (req: Request, res: Response) => {
   }
   if (!bootstrapSecretMatches(req.body.secret, bootstrapSecret)) throw new HttpError(403, 'Invalid first-time setup secret');
 
-  const name = text(req.body.name, 'Name', 80, 2);
   const password = passwordInput(req.body.password);
+  const existing = await prisma.user.findUnique({ where: { phoneNumber: operatorPhone } });
+  if (existing) {
+    if (existing.is_guest || !existing.verified_at || !existing.password || !await bcrypt.compare(password, existing.password)) {
+      throw new HttpError(401, 'Invalid operator credentials');
+    }
+    await issueSession(req, res, existing.id);
+    res.json({ user: responseUser({ id: existing.id, name: existing.name, phoneNumber: existing.phoneNumber }) });
+    return;
+  }
+
+  const name = text(req.body.name, 'Name', 80, 2);
   const hash = await bcrypt.hash(password, 12);
   const user = await prisma.$transaction(async tx => {
     const existing = await tx.user.findUnique({ where: { phoneNumber: operatorPhone } });

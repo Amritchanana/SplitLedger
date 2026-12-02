@@ -127,6 +127,22 @@ describe('WhatsApp initialization', () => {
     expect(state.clients[0].destroy).toHaveBeenCalledOnce();
   });
 
+  it('supports WhatsApp logout when Puppeteer no longer provides Browser.isConnected', async () => {
+    const manager = new WhatsAppManager();
+    await manager.connect();
+    const browser = { close: vi.fn().mockResolvedValue(undefined) };
+    state.clients[0].pupBrowser = browser;
+    state.clients[0].logout.mockImplementation(async () => {
+      await browser.close();
+      if (browser.isConnected()) throw new Error('Browser should already be closed');
+    });
+
+    await expect(manager.disconnect(true)).resolves.toMatchObject({ status: 'DISCONNECTED', error: null });
+    expect(browser.close).toHaveBeenCalledOnce();
+    expect(browser.isConnected()).toBe(false);
+    expect(state.clients[0].destroy).toHaveBeenCalledOnce();
+  });
+
   it('does not start a retry until the previous browser profile has been released', async () => {
     let finishCleanup!: () => void;
     state.initialize = () => Promise.reject(new Error('Initialization failed'));

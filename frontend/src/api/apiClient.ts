@@ -14,7 +14,7 @@ export async function apiResponse(path: string, options: RequestInit = {}): Prom
       headers: { 'Content-Type': 'application/json', 'X-SplitLedger-Client': 'web', ...options.headers } });
     if (!response.ok) {
       const error = await response.json().catch(() => ({ error: 'Request failed' }));
-      if (response.status === 401 && !['/auth/me', '/auth/login', '/auth/signup', '/auth/verification'].includes(path)) window.dispatchEvent(new Event('splitledger:session-expired'));
+      if (response.status === 401 && !['/auth/me', '/auth/login', '/auth/signup', '/auth/verification', '/auth/operator-bootstrap'].includes(path)) window.dispatchEvent(new Event('splitledger:session-expired'));
       throw new ApiError(error.error || 'Request failed', response.status);
     }
     return response;

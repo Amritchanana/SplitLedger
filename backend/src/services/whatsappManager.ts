@@ -311,6 +311,11 @@ export class WhatsAppManager {
     if (client) {
       let logoutError: unknown;
       if (clearSession) {
+        const browser = client.pupBrowser as (NonNullable<Client['pupBrowser']> & { isConnected?: () => boolean }) | undefined;
+        if (browser && typeof browser.isConnected !== 'function') {
+          // whatsapp-web.js calls this removed Puppeteer method after Browser.close() has already completed.
+          browser.isConnected = () => false;
+        }
         try { await timeout(client.logout(), 5000); } catch (error) { logoutError = error; }
       }
       try { await timeout(client.destroy(), 5000); } catch { /* browser already closed */ }

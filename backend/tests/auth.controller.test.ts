@@ -9,6 +9,7 @@ import { bootstrapOperator, signup, login } from '../src/controllers/auth.contro
 import { prisma } from '../src/db';
 import { consumeVerification, issueSession } from '../src/services/sessionService';
 import { HttpError } from '../src/utils/http';
+import bcrypt from 'bcryptjs';
 const number = '919876543210';
 const body = { phoneNumber: number, name: 'Amrit', password: 'strong-password', challengeId: 'test', code: '123456' };
 function response() { return { json: vi.fn(), cookie: vi.fn() } as any; }
@@ -91,16 +92,40 @@ describe('verified account authentication', () => {
       else process.env.OPERATOR_BOOTSTRAP_SECRET = previousSecret;
     }
   });
-  it('does not bootstrap when an account already exists for the configured operator', async () => {
+  it('restores a session for an existing operator with the setup secret and password', async () => {
     const previousPhone = process.env.WHATSAPP_OPERATOR_PHONE;
     const previousSecret = process.env.OPERATOR_BOOTSTRAP_SECRET;
     process.env.WHATSAPP_OPERATOR_PHONE = number;
     process.env.OPERATOR_BOOTSTRAP_SECRET = 'a'.repeat(64);
     try {
-      (prisma.user.findUnique as import('vitest').Mock).mockResolvedValue({ id: 'existing' });
-      await expect(bootstrapOperator({ body: { name: 'Amrit', password: 'strong-password', secret: 'a'.repeat(64) } } as any, response()))
-        .rejects.toMatchObject({ status: 409 });
+      (prisma.user.findUnique as import('vitest').Mock).mockResolvedValue({
+        id: 'existing', name: 'Amrit', phoneNumber: number, password: bcrypt.hashSync('strong-password', 4),
+        verified_at: new Date(), is_guest: false
+      });
+      const res = response();
+      await bootstrapOperator({ body: { password: 'strong-password', secret: 'a'.repeat(64) } } as any, res);
       expect(prisma.user.create).not.toHaveBeenCalled();
+      expect(issueSession).toHaveBeenCalledWith(expect.anything(), res, 'existing');
+      expect(res.json.mock.calls[0][0].user.isOperator).toBe(true);
+    } finally {
+      if (previousPhone === undefined) delete process.env.WHATSAPP_OPERATOR_PHONE;
+      else process.env.WHATSAPP_OPERATOR_PHONE = previousPhone;
+      if (previousSecret === undefined) delete process.env.OPERATOR_BOOTSTRAP_SECRET;
+      else process.env.OPERATOR_BOOTSTRAP_SECRET = previousSecret;
+    }
+  });
+  it('does not restore an existing operator session without the correct password', async () => {
+    const previousPhone = process.env.WHATSAPP_OPERATOR_PHONE;
+    const previousSecret = process.env.OPERATOR_BOOTSTRAP_SECRET;
+    process.env.WHATSAPP_OPERATOR_PHONE = number;
+    process.env.OPERATOR_BOOTSTRAP_SECRET = 'a'.repeat(64);
+    try {
+      (prisma.user.findUnique as import('vitest').Mock).mockResolvedValue({
+        id: 'existing', name: 'Amrit', phoneNumber: number, password: bcrypt.hashSync('strong-password', 4),
+        verified_at: new Date(), is_guest: false
+      });
+      await expect(bootstrapOperator({ body: { password: 'incorrect-password', secret: 'a'.repeat(64) } } as any, response()))
+        .rejects.toMatchObject({ status: 401 });
       expect(issueSession).not.toHaveBeenCalled();
     } finally {
       if (previousPhone === undefined) delete process.env.WHATSAPP_OPERATOR_PHONE;
