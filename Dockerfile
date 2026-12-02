@@ -18,6 +18,7 @@ COPY package.json package-lock.json ./
 COPY backend/package.json ./backend/package.json
 COPY frontend/package.json ./frontend/package.json
 COPY shared/package.json ./shared/package.json
+COPY scripts/patch-whatsapp-client.cjs ./scripts/patch-whatsapp-client.cjs
 
 RUN npm ci --include=dev
 

@@ -7,6 +7,7 @@
     "shared"
   ],
   "scripts": {
+    "postinstall": "node scripts/patch-whatsapp-client.cjs",
     "start:backend": "npm run start --workspace=backend",
     "start:frontend": "npm run dev --workspace=frontend",
     "test:shared": "npm test --workspace=shared",

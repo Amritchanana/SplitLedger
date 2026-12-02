@@ -16,7 +16,7 @@ The current design has one shared bot and one operator. Set WHATSAPP_OPERATOR_PH
 
 WhatsApp does not start when the backend or dashboard starts. Sign in as the operator and choose **Connect WhatsApp** to launch the browser and request a QR; scan it from WhatsApp > Linked Devices within two minutes. An unscanned request is stopped and its local session profile removed. Once linked, the bot stays online while active. After 72 hours without a successfully processed bot interaction, it logs out and removes the local WhatsApp profile; the next connection requires a fresh QR. The inactivity timestamp is stored in Redis so a backend restart does not reset the countdown. The controls require a verified account; production access is limited to the configured operator.
 
-The WhatsApp client is pinned to upstream commit `38eb45b` because current WhatsApp Web login sessions expose socket state through `WAWebBackendEventBus`; npm's latest stable release still expects the removed socket model.
+The WhatsApp client is pinned to upstream commit `38eb45b` because current WhatsApp Web login sessions expose socket state through `WAWebBackendEventBus`; npm's latest stable release still expects the removed socket model. The root install hook applies a guarded compatibility patch so the client listens to that event bus regardless of WhatsApp Web's route.
 
 `WHATSAPP_AUTO_CONNECT` defaults to `false`; set it to `true` only if you explicitly want the backend to resume WhatsApp automatically at startup. `WHATSAPP_QR_TIMEOUT_MS` and `WHATSAPP_IDLE_LOGOUT_MS` can be shortened for a demo; their defaults are 120000 and 259200000 milliseconds. Keep Redis persistence enabled so the idle countdown survives restarts.
 
