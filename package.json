@@ -29,5 +29,8 @@
   "dependencies": {
     "puppeteer": "^25.15.0",
     "whatsapp-web.js": "https://codeload.github.com/wwebjs/whatsapp-web.js/tar.gz/38eb45b2759450cc6fccb6a7a3f2cbc3bdb87db2"
+  },
+  "optionalDependencies": {
+    "bare-events": "2.10.3"
   }
 }
