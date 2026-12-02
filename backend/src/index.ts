@@ -4,14 +4,14 @@ import cors from 'cors';
 import apiRoutes from './routes/index.routes';
 import { prisma, redis } from './db';
 import { whatsappManager } from './services/whatsappManager';
-import { getAppSecret } from './config/security';
+import { getAppSecret, getTrustProxySetting } from './config/security';
 import { errorHandler, HttpError } from './utils/http';
 export { prisma, redis } from './db';
 
 export const app = express();
 const origins = (process.env.APP_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173').split(',').map(value => value.trim()).filter(Boolean);
 app.disable('x-powered-by');
-app.set('trust proxy', process.env.TRUST_PROXY === 'loopback' ? 'loopback' : false);
+app.set('trust proxy', getTrustProxySetting(process.env.TRUST_PROXY));
 app.set('json replacer', (key: string, value: unknown) => ['password', 'whatsapp_id', 'verified_at', 'guest_key'].includes(key) ? undefined : value);
 app.use(cors({ origin: (origin, callback) => callback(null, !origin || origins.includes(origin)), credentials: true }));
 app.use((req, res, next) => {

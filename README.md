@@ -62,6 +62,6 @@ Use HTTPS and serve the frontend and /api on the same origin; a reverse-proxy ex
 
 Keep PostgreSQL and Redis on private networking; the Compose example binds their development ports to loopback, enables Redis authentication and persistence, and requires explicit passwords. Existing running containers need an intentional restart/configuration change to adopt new port and authentication settings. Keep verified backups and test restores. Backend health is /api/health; service startup requires both database and Redis readiness.
 
-The backend defaults to loopback and rejects oversized requests, cross-origin writes, missing request-protection headers, and unauthorized operations. The frontend uses relative /api unless VITE_API_BASE_URL is explicitly configured. Use the supplied proxy headers/CSP for the static frontend, and avoid exposing Vite development/preview servers publicly.
+The backend defaults to loopback and rejects oversized requests, cross-origin writes, missing request-protection headers, and unauthorized operations. For Render, set TRUST_PROXY=1 to trust its single ingress proxy hop; for same-host Nginx, use TRUST_PROXY=loopback. Never trust all forwarded proxies indiscriminately. The frontend uses relative /api unless VITE_API_BASE_URL is explicitly configured. Use the supplied proxy headers/CSP for the static frontend, and avoid exposing Vite development/preview servers publicly.
 
 See HARDENING.md for the audit resolution and remaining operational limits.
