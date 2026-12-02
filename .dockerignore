@@ -1,0 +1,15 @@
+.git
+.gitignore
+.npmrc
+**/.npmrc
+node_modules
+**/node_modules
+**/.env*
+**/.wwebjs_auth
+**/.wwebjs_cache
+**/dist
+backups
+reports
+test-results
+coverage
+audit-dependencies.json
