@@ -1,0 +1,105 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(uuid())
+  phoneNumber  String        @unique
+  name         String
+  whatsapp_id  String?       @unique
+  password     String?       // for web login
+  verified_at  DateTime?
+  is_guest     Boolean       @default(false)
+  guest_key    String?       @unique
+  created_at   DateTime      @default(now())
+  
+  groupsCreated Group[]      @relation("GroupCreator")
+  groupMembers  GroupMember[]
+  expensesPaid  Expense[]    @relation("ExpensePayer")
+  expenseSplits ExpenseSplit[]
+  settlementsFrom Settlement[] @relation("SettlementFrom")
+  settlementsTo   Settlement[] @relation("SettlementTo")
+  settlementRecords Settlement[] @relation("SettlementRecorder")
+}
+
+model Group {
+  id                String        @id @default(uuid())
+  name              String
+  whatsapp_group_id String?       @unique
+  invite_code       String        @unique @default(uuid())
+  created_by        String
+  created_at        DateTime      @default(now())
+
+  creator           User          @relation("GroupCreator", fields: [created_by], references: [id])
+  members           GroupMember[]
+  expenses          Expense[]
+  settlements       Settlement[]
+}
+
+model GroupMember {
+  group_id  String
+  user_id   String
+  joined_at DateTime @default(now())
+  active    Boolean  @default(true)
+  alias     String?
+
+  group     Group    @relation(fields: [group_id], references: [id])
+  user      User     @relation(fields: [user_id], references: [id])
+
+  @@id([group_id, user_id])
+}
+
+model Expense {
+  id           String         @id @default(uuid())
+  group_id     String
+  paid_by      String
+  total_amount Float
+  description  String
+  category     String         @default("General")
+  split_type   String         // EQUAL, DISH_COUNT, PERCENTAGE, CUSTOM_AMOUNT
+  request_key  String?
+  created_at   DateTime       @default(now())
+
+  group        Group          @relation(fields: [group_id], references: [id])
+  payer        User           @relation("ExpensePayer", fields: [paid_by], references: [id])
+  splits       ExpenseSplit[]
+  @@unique([group_id, request_key])
+  @@index([group_id, created_at])
+}
+
+model ExpenseSplit {
+  expense_id   String
+  user_id      String
+  share_amount Float
+  share_units  Float?         // units, percentage, etc.
+
+  expense      Expense        @relation(fields: [expense_id], references: [id])
+  user         User           @relation(fields: [user_id], references: [id])
+
+  @@id([expense_id, user_id])
+}
+
+model Settlement {
+  id         String   @id @default(uuid())
+  group_id   String
+  from_user  String
+  to_user    String
+  amount     Float
+  settled    Boolean  @default(false)
+  created_at DateTime @default(now())
+  request_key String?
+  recorded_by String?
+
+  group      Group    @relation(fields: [group_id], references: [id])
+  from       User     @relation("SettlementFrom", fields: [from_user], references: [id])
+  to         User     @relation("SettlementTo", fields: [to_user], references: [id])
+  recordedBy User?    @relation("SettlementRecorder", fields: [recorded_by], references: [id])
+  @@unique([group_id, request_key])
+  @@index([group_id, created_at])
+}
+

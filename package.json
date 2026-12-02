@@ -1,0 +1,33 @@
+{
+  "name": "whatsapp-split-app",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend",
+    "shared"
+  ],
+  "scripts": {
+    "start:backend": "npm run start --workspace=backend",
+    "start:frontend": "npm run dev --workspace=frontend",
+    "test:shared": "npm test --workspace=shared",
+    "build:shared": "npm run build --workspace=shared",
+    "build:backend": "npm run build --workspace=backend",
+    "build:frontend": "npm run build --workspace=frontend",
+    "build": "npm run build:shared && npm run build:backend && npm run build:frontend",
+    "test": "npm run test:shared && npm test --workspace=backend && npm test --workspace=frontend",
+    "test:integration": "node scripts/test-integration.cjs",
+    "test:browser": "node scripts/browser-smoke.cjs"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "overrides": {
+    "whatsapp-web.js": {
+      "puppeteer": "$puppeteer"
+    }
+  },
+  "dependencies": {
+    "puppeteer": "^25.15.0",
+    "whatsapp-web.js": "https://codeload.github.com/wwebjs/whatsapp-web.js/tar.gz/38eb45b2759450cc6fccb6a7a3f2cbc3bdb87db2"
+  }
+}

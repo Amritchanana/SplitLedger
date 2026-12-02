@@ -1,0 +1,11 @@
+import { Router } from 'express';
+import { whatsappManager } from '../services/whatsappManager';
+import { whatsappLimiter } from '../middlewares/rateLimiter';
+import { authenticate, operatorOnly } from '../middlewares/auth.middleware';
+import { asyncHandler } from '../utils/http';
+const router = Router();
+router.use(authenticate, operatorOnly);
+router.get('/status', (_req, res) => res.json(whatsappManager.getStatus()));
+router.post('/connect', whatsappLimiter, asyncHandler(async (_req, res) => { res.json(await whatsappManager.connect()); }));
+router.post('/disconnect', whatsappLimiter, asyncHandler(async (_req, res) => { res.json(await whatsappManager.disconnect(true)); }));
+export default router;

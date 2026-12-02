@@ -1,0 +1,12 @@
+import { Router } from 'express';
+import { signup, login, logout, me, requestVerification } from '../controllers/auth.controller';
+import { authenticate } from '../middlewares/auth.middleware';
+import { authLimiter } from '../middlewares/rateLimiter';
+import { asyncHandler } from '../utils/http';
+const router = Router();
+router.post('/verification', authLimiter, asyncHandler(requestVerification));
+router.post('/signup', authLimiter, asyncHandler(signup));
+router.post('/login', authLimiter, asyncHandler(login));
+router.post('/logout', asyncHandler(logout));
+router.get('/me', authenticate, asyncHandler(me));
+export default router;

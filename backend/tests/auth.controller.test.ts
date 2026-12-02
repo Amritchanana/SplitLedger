@@ -1,0 +1,54 @@
+vi.mock('../src/db', () => ({
+  prisma: { user: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn(), findUniqueOrThrow: vi.fn() }, $transaction: vi.fn() }
+}));
+vi.mock('../src/services/sessionService', () => ({
+  consumeVerification: vi.fn(), issueSession: vi.fn(), revokeSession: vi.fn(), clearSessionCookie: vi.fn(), createVerification: vi.fn()
+}));
+vi.mock('../src/services/whatsappManager', () => ({ whatsappManager: { sendVerificationCode: vi.fn() } }));
+import { signup, login } from '../src/controllers/auth.controller';
+import { prisma } from '../src/db';
+import { consumeVerification, issueSession } from '../src/services/sessionService';
+import { HttpError } from '../src/utils/http';
+const number = '919876543210';
+const body = { phoneNumber: number, name: 'Amrit', password: 'strong-password', challengeId: 'test', code: '123456' };
+function response() { return { json: vi.fn(), cookie: vi.fn() } as any; }
+describe('verified account authentication', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    (prisma.$transaction as import('vitest').Mock).mockImplementation(async callback => callback(prisma));
+    (consumeVerification as import('vitest').Mock).mockResolvedValue(undefined);
+  });
+  it('validates signup before database access', async () => {
+    await expect(signup({ body: { ...body, phoneNumber: 'abc' } } as any, response())).rejects.toMatchObject({ status: 400 });
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+  });
+  it('never claims an account without phone verification', async () => {
+    (consumeVerification as import('vitest').Mock).mockRejectedValue(new HttpError(400, 'Verification required'));
+    await expect(signup({ body } as any, response())).rejects.toMatchObject({ status: 400 });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(issueSession).not.toHaveBeenCalled();
+  });
+  it('returns only public fields and issues a revocable session', async () => {
+    (prisma.user.findUnique as import('vitest').Mock).mockResolvedValue(null);
+    (prisma.user.create as import('vitest').Mock).mockResolvedValue({ id: 'u1', name: 'Amrit', phoneNumber: number });
+    const res = response(); await signup({ body, headers: {} } as any, res);
+    expect(consumeVerification).toHaveBeenCalledWith(number, 'test', '123456');
+    expect(issueSession).toHaveBeenCalledWith(expect.anything(), res, 'u1');
+    expect(res.json.mock.calls[0][0]).toEqual({ user: { id: 'u1', name: 'Amrit', phoneNumber: number, isOperator: false } });
+  });
+  it('claims a pre-existing unverified account only after verification and a conditional update', async () => {
+    (prisma.user.findUnique as import('vitest').Mock).mockResolvedValue({ id: 'wa-user', password: null, verified_at: null });
+    (prisma.user.updateMany as import('vitest').Mock).mockResolvedValue({ count: 1 });
+    (prisma.user.findUniqueOrThrow as import('vitest').Mock).mockResolvedValue({ id: 'wa-user', name: 'Amrit', phoneNumber: number });
+    await signup({ body, headers: {} } as any, response());
+    expect(prisma.user.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'wa-user', password: null, verified_at: null } }));
+  });
+  it('rejects replacing a verified account password through signup', async () => {
+    (prisma.user.findUnique as import('vitest').Mock).mockResolvedValue({ id: 'registered', password: 'hash', verified_at: new Date() });
+    await expect(signup({ body } as any, response())).rejects.toMatchObject({ status: 409 });
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+  });
+  it('rejects invalid login input', async () => {
+    await expect(login({ body: {} } as any, response())).rejects.toMatchObject({ status: 400 });
+  });
+});

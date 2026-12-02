@@ -1,0 +1,54 @@
+import { Request, Response } from 'express';
+import bcrypt from 'bcryptjs';
+import { prisma } from '../db';
+import { createVerification, consumeVerification, issueSession, revokeSession, clearSessionCookie } from '../services/sessionService';
+import { whatsappManager } from '../services/whatsappManager';
+import { HttpError, phone, text } from '../utils/http';
+import { publicUserSelect } from '../utils/publicUser';
+import { AuthRequest, isOperator } from '../middlewares/auth.middleware';
+
+export const requestVerification = async (req: Request, res: Response) => {
+  const number = phone(req.body.phoneNumber);
+  const challengeId = await createVerification(number, (recipient, code) => whatsappManager.sendVerificationCode(recipient, code));
+  res.json({ challengeId, expiresIn: 300, message: 'Verification code sent to WhatsApp. Never share it.' });
+};
+const responseUser = (user: { id: string; name?: string; phoneNumber?: string }) => ({ ...user, isOperator: isOperator(user.phoneNumber) });
+function passwordInput(value: unknown): string {
+  if (typeof value !== 'string' || value.length < 8 || Buffer.byteLength(value, 'utf8') > 72) throw new HttpError(400, 'Password must contain at least 8 characters and at most 72 UTF-8 bytes');
+  return value;
+}
+export const signup = async (req: Request, res: Response) => {
+  const phoneNumber = phone(req.body.phoneNumber);
+  const name = text(req.body.name, 'Name', 80, 2);
+  const password = passwordInput(req.body.password);
+  await consumeVerification(phoneNumber, req.body.challengeId, req.body.code);
+  const hash = await bcrypt.hash(password, 12);
+  const user = await prisma.$transaction(async tx => {
+    const existing = await tx.user.findUnique({ where: { phoneNumber } });
+    if (existing?.password && existing.verified_at) throw new HttpError(409, 'An account already exists. Please log in.');
+    if (existing) {
+      const changed = await tx.user.updateMany({ where: { id: existing.id, password: existing.password, verified_at: existing.verified_at }, data: { name, password: hash, verified_at: new Date() } });
+      if (changed.count !== 1) throw new HttpError(409, 'Account changed. Please request a fresh verification code.');
+      return tx.user.findUniqueOrThrow({ where: { id: existing.id }, select: publicUserSelect });
+    }
+    return tx.user.create({ data: { phoneNumber, name, password: hash, verified_at: new Date() }, select: publicUserSelect });
+  }, { isolationLevel: 'Serializable' });
+  await issueSession(req, res, user.id);
+  res.json({ user: responseUser(user) });
+};
+export const login = async (req: Request, res: Response) => {
+  const phoneNumber = phone(req.body.phoneNumber);
+  const password = passwordInput(req.body.password);
+  await consumeVerification(phoneNumber, req.body.challengeId, req.body.code);
+  const user = await prisma.user.findUnique({ where: { phoneNumber } });
+  if (!user?.password || !await bcrypt.compare(password, user.password)) throw new HttpError(401, 'Invalid credentials');
+  if (!user.verified_at) await prisma.user.update({ where: { id: user.id }, data: { verified_at: new Date() } });
+  await issueSession(req, res, user.id);
+  res.json({ user: responseUser({ id: user.id, name: user.name, phoneNumber: user.phoneNumber }) });
+};
+export const me = async (req: AuthRequest, res: Response) => { res.json({ user: responseUser(req.user!) }); };
+export const logout = async (req: Request, res: Response) => {
+  await revokeSession(req);
+  clearSessionCookie(res);
+  res.json({ success: true });
+};
